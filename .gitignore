@@ -1,0 +1,20 @@
+# Binaries and large tools
+bin/
+*.exe
+*.zip
+*.tar.gz
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.env
+
+# Node
+node_modules/
+dist/
+.opencode/
+
+# Uploads
+uploads/

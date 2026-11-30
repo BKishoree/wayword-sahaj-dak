@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wayword — Sender Experience</title>
+  <link rel="stylesheet" href="/static/css/wispr.css">
+</head>
+<body>
+  <div class="phone-shell">
+    <header class="app-header">
+      <div class="brand-title">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Sender View
+      </div>
+      <span class="brand-badge" id="orderBadge">Draft</span>
+    </header>
+
+    <main class="app-content">
+      <!-- Active Question Card with Speak Button -->
+      <div class="wispr-container" id="questionCard">
+        <div class="wispr-title">
+          <span>Voice Question</span>
+          <button id="speakQBtn" class="btn-outline" style="border: none; background: rgba(255,255,255,0.15); color: #fff; padding: 4px 10px; border-radius: 9999px; font-size: 13px; cursor: pointer;">
+            🔊 Speak
+          </button>
+        </div>
+        <div class="wispr-text" id="questionText">
+          Describe what you are sending, the pickup spot, and who to give it to.
+        </div>
+      </div>
+
+      <!-- 96px Big Mic Button & Silence Watchdog -->
+      <div class="mic-wrapper">
+        <button id="mic96" class="btn-mic-96" title="Tap to Speak (Max 20s)">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <div class="level-meter-bar">
+          <div class="level-meter-fill" id="levelFill"></div>
+        </div>
+        <span id="micStatusText" style="font-size: 13px; color: var(--text-muted); font-weight: 600;">
+          Tap 96px mic to speak (Hindi / Telugu / Tamil / English)
+        </span>
+      </div>
+
+      <!-- Text Typing Fallback (Visible at every step) -->
+      <div class="light-card" id="typingCard">
+        <div class="card-label">Or Type In Your Language</div>
+        <div class="text-input-row">
+          <input type="text" id="senderTextInput" class="input-field" placeholder="e.g. Darwaze ke paas neela cover rakha hai...">
+          <button id="sendTextBtn" class="btn-green" style="border: none; border-radius: var(--radius-sm); padding: 0 16px; cursor: pointer; font-weight: 700;">
+            Send
+          </button>
+        </div>
+      </div>
+
+      <!-- Details Card with 7 Editable Rows in Question Order -->
+      <div class="light-card">
+        <div class="card-label" style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Parcel Details (7 Slots)</span>
+          <span style="font-size: 11px; color: var(--emerald-hover); font-weight: 800;">7 Editable Rows</span>
+        </div>
+        <div class="details-list" id="slotsList">
+          <!-- 1. Item -->
+          <div class="detail-row" data-field="item">
+            <div class="detail-meta">
+              <span class="detail-num">1. ITEM</span>
+              <span class="detail-val empty" id="val_item">not given</span>
+            </div>
+            <button class="btn-edit-small" onclick="editRow('item')">Edit</button>
+          </div>
+          <!-- 2. Pickup Spot -->
+          <div class="detail-row" data-field="pickup_spot">
+            <div class="detail-meta">
+              <span class="detail-num">2. PICKUP SPOT</span>
+              <span class="detail-val empty" id="val_pickup_spot">not given</span>
+            </div>
+            <button class="btn-edit-small" onclick="editRow('pickup_spot')">Edit</button>
+          </div>
+          <!-- 3. How to Recognise -->
+          <div class="detail-row" data-field="recognition">
+            <div class="detail-meta">
+              <span class="detail-num">3. HOW TO RECOGNISE</span>
+              <span class="detail-val empty" id="val_recognition">not given</span>
+            </div>
+            <button class="btn-edit-small" onclick="editRow('recognition')">Edit</button>
+          </div>
+          <!-- 4. Other Items Nearby -->
+          <div class="detail-row" data-field="other_items">
+            <div class="detail-meta">
+              <span class="detail-num">4. OTHER ITEMS NEARBY</span>
+              <span class="detail-val empty" id="val_other_items">not given</span>
+            </div>
+            <button class="btn-edit-small" onclick="editRow('other_items')">Edit</button>
+          </div>
+          <!-- 5. Receiver Name -->
+          <div class="detail-row" data-field="receiver_name">
+            <div class="detail-meta">
+              <span class="detail-num">5. RECEIVER NAME</span>
+              <span class="detail-val empty" id="val_receiver_name">not given</span>
+            </div>
+            <button class="btn-edit-small" onclick="editRow('receiver_name')">Edit</button>
+          </div>
+          <!-- 6. Receiver Phone -->
+          <div class="detail-row" data-field="receiver_phone">
+            <div class="detail-meta">
+              <span class="detail-num">6. RECEIVER PHONE</span>
+              <span class="detail-val empty" id="val_receiver_phone">not given</span>
+            </div>
+            <button class="btn-edit-small" onclick="editRow('receiver_phone')">Edit</button>
+          </div>
+          <!-- 7. Destination -->
+          <div class="detail-row" data-field="destination">
+            <div class="detail-meta">
+              <span class="detail-num">7. DESTINATION</span>
+              <span class="detail-val empty" id="val_destination">not given</span>
+            </div>
+            <button class="btn-edit-small" onclick="editRow('destination')">Edit</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Parcel Photo (Doorstep Camera) -->
+      <div class="light-card">
+        <div class="card-label">Doorstep Parcel Photo (Max 1280px)</div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <input type="file" id="photoInput" accept="image/*" capture="environment" style="display: none;">
+          <button id="photoBtn" class="btn-outline" style="flex: 1; min-height: 48px;">
+            📷 Take / Upload Photo
+          </button>
+          <img id="photoThumb" style="width: 50px; height: 50px; border-radius: 8px; object-fit: cover; display: none;">
+        </div>
+      </div>
+
+      <!-- Spoken Summary & Confirm Card -->
+      <div class="wispr-container" id="summaryCard" style="display: none;">
+        <div class="wispr-title">
+          <span>Booking Summary</span>
+          <span style="color: #34d399;">Step 2</span>
+        </div>
+        <div class="wispr-text" id="summaryText" style="font-size: 17px; margin-bottom: 16px;">
+          Summary will appear here...
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button id="confirmOrderBtn" class="btn-56 btn-confirm" style="flex: 2;">
+            ✓ Confirm Booking
+          </button>
+          <button id="changeDetailsBtn" class="btn-56 btn-outline" style="flex: 1; border-color: rgba(255,255,255,0.3); color: #fff;">
+            Change
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const orderId = urlParams.get('orderId');
+    let currentLang = 'hi';
+    let currentDetails = {};
+
+    // Level meter & recorder setup
+    const levelFill = document.getElementById('levelFill');
+    const micBtn = document.getElementById('mic96');
+    const micStatus = document.getElementById('micStatusText');
+
+    const assistant = new VoiceAssistantRecorder({
+      onLevel: (pct) => { levelFill.style.width = pct + '%'; },
+      onTranscript: (txt) => {
+        document.getElementById('senderTextInput').value = txt;
+      },
+      onSilenceTimeout: () => {
+        micStatus.textContent = "I couldn't hear you, please say it again";
+        micBtn.classList.remove('active');
+      },
+      onAutoRevealTyping: () => {
+        document.getElementById('typingCard').scrollIntoView({ behavior: 'smooth' });
+        document.getElementById('senderTextInput').focus();
+      }
+    });
+
+    micBtn.addEventListener('click', async () => {
+      if (!assistant.isRecording) {
+        micBtn.classList.add('active');
+        micStatus.textContent = "Listening... (Speak naturally)";
+        await assistant.start(currentLang, 20);
+      } else {
+        micBtn.classList.remove('active');
+        micStatus.textContent = "Processing speech...";
+        const blob = await assistant.stop();
+        const text = document.getElementById('senderTextInput').value;
+        if (text || blob) {
+          sendInput(text, blob);
+        }
+      }
+    });
+
+    document.getElementById('sendTextBtn').addEventListener('click', () => {
+      const text = document.getElementById('senderTextInput').value.trim();
+      if (text) sendInput(text, null);
+    });
+
+    document.getElementById('senderTextInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const text = document.getElementById('senderTextInput').value.trim();
+        if (text) sendInput(text, null);
+      }
+    });
+
+    async function sendInput(text, audioBlob) {
+      if (!orderId) {
+        try {
+          const createRes = await fetch('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              order_type: 'Parcel',
+              address: 'Banjara Hills, Hyderabad',
+              sender_lang: currentLang,
+              receiver_lang: 'te',
+              rider_lang: 'hi'
+            })
+          });
+          if (createRes.ok) {
+            const newOrder = await createRes.json();
+            orderId = newOrder.id;
+          }
+        } catch (e) {
+          console.warn("Auto-create order fallback:", e);
+        }
+      }
+      try {
+        const res = await fetch(`/api/orders/${orderId}/parse-sender-speech`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: text || "Audio note",
+            lang: currentLang,
+            current_details: currentDetails
+          })
+        });
+
+        if (res.ok) {
+          document.getElementById('senderTextInput').value = '';
+          const data = await res.json();
+          currentDetails = data.sender_details;
+          updateDetailsUI(currentDetails);
+
+
+          if (data.next_question) {
+            document.getElementById('questionText').textContent = data.next_question;
+            speak(data.next_question, currentLang);
+          } else {
+            document.getElementById('questionText').textContent = "All details recorded. Please confirm the summary below.";
+          }
+
+          if (data.summary) {
+            document.getElementById('summaryText').textContent = data.summary;
+            document.getElementById('summaryCard').style.display = 'block';
+            speak(data.summary, currentLang);
+          }
+
+          // Upload audio if available
+          if (audioBlob) {
+            const fd = new FormData();
+            fd.append('role', 'sender');
+            fd.append('file', audioBlob, 'sender.webm');
+            fetch(`/api/orders/${orderId}/upload-audio`, { method: 'POST', body: fd });
+          }
+        }
+      } catch (e) {
+        alert("Error parsing: " + e.message);
+      }
+    }
+
+    function updateDetailsUI(d) {
+      for (const [k, v] of Object.entries(d)) {
+        const el = document.getElementById(`val_${k}`);
+        if (el) {
+          el.textContent = v || "not given";
+          if (v && v !== "not given") el.classList.remove('empty');
+          else el.classList.add('empty');
+        }
+      }
+    }
+
+    window.editRow = (field) => {
+      const current = currentDetails[field] || '';
+      const newVal = prompt(`Edit ${field.replace('_', ' ')}:`, current === 'not given' ? '' : current);
+      if (newVal !== null) {
+        currentDetails[field] = newVal.trim() || 'not given';
+        updateDetailsUI(currentDetails);
+      }
+    };
+
+    document.getElementById('speakQBtn').addEventListener('click', () => {
+      const txt = document.getElementById('questionText').textContent;
+      speak(txt, currentLang);
+    });
+
+    document.getElementById('confirmOrderBtn').addEventListener('click', async () => {
+      const res = await fetch(`/api/orders/${orderId}/confirm-sender`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(currentDetails)
+      });
+      if (res.ok) {
+        alert("✓ Booking confirmed! Receiver is now being contacted for landmark directions.");
+        document.getElementById('orderBadge').textContent = "Waiting for receiver";
+      }
+    });
+
+    // Photo Upload
+    document.getElementById('photoBtn').addEventListener('click', () => {
+      document.getElementById('photoInput').click();
+    });
+    document.getElementById('photoInput').addEventListener('change', async (e) => {
+      if (e.target.files && e.target.files[0]) {
+        const file = e.target.files[0];
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch(`/api/orders/${orderId}/upload-photo`, { method: 'POST', body: fd });
+        if (res.ok) {
+          const data = await res.json();
+          const thumb = document.getElementById('photoThumb');
+          thumb.src = data.photo_url;
+          thumb.style.display = 'block';
+        }
+      }
+    });
+
+    // 2-Second Polling
+    startOrderSync(orderId, (order) => {
+      document.getElementById('orderBadge').textContent = order.status;
+      currentLang = order.sender_lang;
+    });
+  </script>
+</body>
+</html>

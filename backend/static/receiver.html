@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wayword — Receiver Experience</title>
+  <link rel="stylesheet" href="/static/css/wispr.css">
+</head>
+<body>
+  <div class="phone-shell">
+    <header class="app-header">
+      <div class="brand-title">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
+        Receiver View
+      </div>
+      <span class="brand-badge" id="orderBadge">Loading</span>
+    </header>
+
+    <main class="app-content">
+      <!-- Waiting Card (shown if sender hasn't finished booking) -->
+      <div class="light-card" id="waitingCard" style="display: none; text-align: center; padding: 30px 20px;">
+        <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
+        <div style="font-size: 18px; font-weight: 700; color: var(--text-main);">Waiting for Sender</div>
+        <p style="font-size: 14px; color: var(--text-muted); margin-top: 6px;">
+          The sender is currently describing the parcel details. This screen will update automatically.
+        </p>
+      </div>
+
+      <!-- Red Delivery Rescue Banner (Appears when rider is stuck at gate!) -->
+      <div class="rescue-banner" id="rescueBanner" style="display: none;">
+        <div class="rescue-banner-title">
+          <span>🚨 Rider Stuck at Gate Alert!</span>
+        </div>
+        <div style="font-size: 14px; font-weight: 600; color: #7f1d1d;" id="rescueReasonText">
+          Rider Ravi is outside and cannot reach your door.
+        </div>
+
+        <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #991b1b;">
+          Record Voice Rescue Note:
+        </div>
+        <div class="text-input-row">
+          <input type="text" id="rescueVoiceText" class="input-field" placeholder="e.g. Main gate band hai, back gate se aao, guard ko Flat 204 bolo">
+          <button id="sendRescueNoteBtn" class="btn-rescue" style="border: none; border-radius: 8px; padding: 0 14px; cursor: pointer; font-weight: 700;">
+            Send Note
+          </button>
+        </div>
+
+        <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #991b1b; margin-top: 4px;">
+          Or 1-Tap Redirect Option:
+        </div>
+        <div class="rescue-grid">
+          <button class="btn-rescue-opt" onclick="sendRescueRedirect('security')">
+            🛡️ Leave with security
+          </button>
+          <button class="btn-rescue-opt" onclick="sendRescueRedirect('neighbour')">
+            👥 Give to neighbour
+          </button>
+          <button class="btn-rescue-opt" onclick="sendRescueRedirect('wait')">
+            ⏱️ Wait 5 minutes
+          </button>
+          <button class="btn-rescue-opt" onclick="sendRescueRedirect('new_location')">
+            📍 New location
+          </button>
+        </div>
+      </div>
+
+      <!-- Receiver Landmark Prompt Card -->
+      <div class="wispr-container" id="promptCard">
+        <div class="wispr-title">
+          <span>Landmark Directions Prompt</span>
+          <button id="speakPromptBtn" class="btn-outline" style="border: none; background: rgba(255,255,255,0.15); color: #fff; padding: 4px 10px; border-radius: 9999px; font-size: 13px; cursor: pointer;">
+            🔊 Speak
+          </button>
+        </div>
+        <div class="wispr-text" id="promptText">
+          Rider aap tak kaise pahunche? Koi landmark bataiye.
+        </div>
+      </div>
+
+      <!-- Receiver Mic & Level Bar -->
+      <div class="mic-wrapper" id="receiverMicWrapper">
+        <button id="recMicBtn" class="btn-mic-96" title="Tap to Speak Landmark Directions">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <div class="level-meter-bar">
+          <div class="level-meter-fill" id="recLevelFill"></div>
+        </div>
+        <span id="recMicStatus" style="font-size: 13px; color: var(--text-muted); font-weight: 600;">
+          Tap to speak (e.g. Mandir ke peeche, neela gate, doosri gali)
+        </span>
+      </div>
+
+      <!-- Typing Fallback -->
+      <div class="light-card">
+        <div class="card-label">Or Type Landmark Steps</div>
+        <div class="text-input-row">
+          <input type="text" id="recTextInput" class="input-field" placeholder="e.g. Mandir ke peeche, neela gate, doosri gali">
+          <button id="sendRecTextBtn" class="btn-green" style="border: none; border-radius: var(--radius-sm); padding: 0 16px; cursor: pointer; font-weight: 700;">
+            Submit
+          </button>
+        </div>
+      </div>
+
+      <!-- Directions Card: Up to 3 Numbered Steps -->
+      <div class="light-card" id="directionsCard" style="display: none;">
+        <div class="card-label" style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Navigation Steps (Max 3)</span>
+          <div style="display: flex; gap: 6px;">
+            <button id="replayBtn" class="btn-edit-small">🔊 Replay</button>
+            <button id="redoBtn" class="btn-edit-small">Redo</button>
+          </div>
+        </div>
+        <div id="stepsList" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+          <!-- Steps injected dynamically -->
+        </div>
+      </div>
+
+      <!-- Large OTP Card -->
+      <div class="otp-display-box" id="otpCard" style="display: none;">
+        <div style="font-size: 13px; font-weight: 700; color: #a7d3bc; text-transform: uppercase; margin-bottom: 4px;">
+          Your Delivery Handover OTP
+        </div>
+        <div class="otp-number" id="otpText">0000</div>
+        <div style="font-size: 13px; color: #d1fae5; margin-top: 4px;">
+          Give this 4-digit code to rider Ravi upon arrival.
+        </div>
+      </div>
+
+      <!-- Rider Asks Card (Missing Info Q&A) -->
+      <div class="wispr-container" id="riderAsksCard" style="display: none; background: #16432e;">
+        <div class="wispr-title">
+          <span>Rider Asks:</span>
+          <span style="color: #fde047;">Missing from booking</span>
+        </div>
+        <div class="wispr-text" id="riderQText" style="font-size: 18px; margin-bottom: 12px;">
+          "Kaunsi manzil?" (Which floor?)
+        </div>
+        <div class="text-input-row">
+          <input type="text" id="riderReplyInput" class="input-field" placeholder="Type reply (e.g. 2nd floor, Flat 204)">
+          <button id="sendRiderReplyBtn" class="btn-confirm" style="border: none; border-radius: 8px; padding: 0 16px; cursor: pointer; font-weight: 700;">
+            Reply
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const orderId = urlParams.get('orderId');
+    let receiverLang = 'te';
+    let currentSteps = [];
+
+    const levelFill = document.getElementById('recLevelFill');
+    const micBtn = document.getElementById('recMicBtn');
+    const micStatus = document.getElementById('recMicStatus');
+
+    const assistant = new VoiceAssistantRecorder({
+      onLevel: (pct) => { levelFill.style.width = pct + '%'; },
+      onTranscript: (txt) => {
+        document.getElementById('recTextInput').value = txt;
+      },
+      onSilenceTimeout: () => {
+        micStatus.textContent = "I couldn't hear you, please say it again";
+        micBtn.classList.remove('active');
+      },
+      onAutoRevealTyping: () => {
+        document.getElementById('recTextInput').focus();
+      }
+    });
+
+    micBtn.addEventListener('click', async () => {
+      if (!assistant.isRecording) {
+        micBtn.classList.add('active');
+        micStatus.textContent = "Listening to landmarks...";
+        await assistant.start(receiverLang, 20);
+      } else {
+        micBtn.classList.remove('active');
+        micStatus.textContent = "Processing landmarks...";
+        const blob = await assistant.stop();
+        const text = document.getElementById('recTextInput').value;
+        if (text || blob) {
+          submitLandmarks(text, blob);
+        }
+      }
+    });
+
+    document.getElementById('sendRecTextBtn').addEventListener('click', () => {
+      const text = document.getElementById('recTextInput').value.trim();
+      if (text) submitLandmarks(text, null);
+    });
+
+    document.getElementById('recTextInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const text = document.getElementById('recTextInput').value.trim();
+        if (text) submitLandmarks(text, null);
+      }
+    });
+
+    async function submitLandmarks(text, audioBlob) {
+      if (!orderId) {
+        try {
+          const createRes = await fetch('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              order_type: 'Parcel',
+              address: 'Banjara Hills, Hyderabad',
+              sender_lang: 'en',
+              receiver_lang: receiverLang,
+              rider_lang: 'hi'
+            })
+          });
+          if (createRes.ok) {
+            const newOrder = await createRes.json();
+            orderId = newOrder.id;
+          }
+        } catch (e) {
+          console.warn("Auto-create fallback:", e);
+        }
+      }
+      try {
+        const res = await fetch(`/api/orders/${orderId}/receiver-directions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: text || "Mandir ke peeche, neela gate, doosri gali",
+            lang: receiverLang
+          })
+        });
+
+        if (res.ok) {
+          document.getElementById('recTextInput').value = '';
+          const data = await res.json();
+          renderSteps(data.steps);
+          document.getElementById('otpText').textContent = data.otp;
+          document.getElementById('otpCard').style.display = 'block';
+
+          // Upload audio
+          if (audioBlob) {
+            const fd = new FormData();
+            fd.append('role', 'receiver');
+            fd.append('file', audioBlob, 'receiver.webm');
+            fetch(`/api/orders/${orderId}/upload-audio`, { method: 'POST', body: fd });
+          }
+        }
+      } catch (e) {
+        alert("Error saving landmarks: " + e.message);
+      }
+    }
+
+    function renderSteps(steps) {
+      currentSteps = steps || [];
+      const list = document.getElementById('stepsList');
+      list.innerHTML = '';
+      currentSteps.forEach((s, idx) => {
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.gap = '10px';
+        row.style.alignItems = 'center';
+        row.style.padding = '8px 12px';
+        row.style.background = '#f9fafb';
+        row.style.borderRadius = '8px';
+        row.innerHTML = `<span style="font-weight: 800; color: var(--emerald);">${idx + 1}.</span> <span style="font-weight: 600; color: var(--text-main); font-size: 15px;">${s}</span>`;
+        list.appendChild(row);
+      });
+      document.getElementById('directionsCard').style.display = 'block';
+    }
+
+    document.getElementById('replayBtn').addEventListener('click', () => {
+      if (currentSteps.length > 0) {
+        speak(currentSteps.join(', '), receiverLang);
+      }
+    });
+
+    document.getElementById('redoBtn').addEventListener('click', () => {
+      document.getElementById('recTextInput').value = '';
+      document.getElementById('recTextInput').focus();
+    });
+
+    document.getElementById('speakPromptBtn').addEventListener('click', () => {
+      const txt = document.getElementById('promptText').textContent;
+      speak(txt, receiverLang);
+    });
+
+    // Rescue Action Triggers
+    window.sendRescueRedirect = async (option) => {
+      let detail = option;
+      if (option === 'neighbour') detail = prompt("Neighbour details:", "Flat 301, Sharma ji") || "Flat 301";
+      else if (option === 'new_location') detail = prompt("New drop location address:", "Opposite park gate");
+
+      const res = await fetch(`/api/orders/${orderId}/rescue-resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action_type: option,
+          message: detail,
+          receiver_lang: receiverLang
+        })
+      });
+      if (res.ok) {
+        alert("Rescue instruction sent to rider Ravi!");
+        document.getElementById('rescueBanner').style.display = 'none';
+      }
+    };
+
+    document.getElementById('sendRescueNoteBtn').addEventListener('click', async () => {
+      const text = document.getElementById('rescueVoiceText').value;
+      if (!text) return;
+      const res = await fetch(`/api/orders/${orderId}/rescue-resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action_type: 'voice',
+          message: text,
+          receiver_lang: receiverLang
+        })
+      });
+      if (res.ok) {
+        alert("Voice rescue note delivered to rider in their language!");
+        document.getElementById('rescueBanner').style.display = 'none';
+      }
+    });
+
+    // Rider Q&A Reply
+    document.getElementById('sendRiderReplyBtn').addEventListener('click', async () => {
+      const reply = document.getElementById('riderReplyInput').value;
+      if (!reply) return;
+      const res = await fetch(`/api/orders/${orderId}/receiver-reply-ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reply_text: reply, lang: receiverLang })
+      });
+      if (res.ok) {
+        alert("Reply relayed to rider Ravi!");
+        document.getElementById('riderAsksCard').style.display = 'none';
+      }
+    });
+
+    // 2-Second Polling Sync
+    startOrderSync(orderId, (order) => {
+      document.getElementById('orderBadge').textContent = order.status;
+      receiverLang = order.receiver_lang;
+
+      if (order.status === 'Draft') {
+        document.getElementById('waitingCard').style.display = 'block';
+      } else {
+        document.getElementById('waitingCard').style.display = 'none';
+      }
+
+      if (order.receiver_steps && order.receiver_steps.length > 0) {
+        renderSteps(order.receiver_steps);
+      }
+      if (order.otp) {
+        document.getElementById('otpText').textContent = order.otp;
+        document.getElementById('otpCard').style.display = 'block';
+      }
+
+      // Check rescue
+      if (order.rescue_active) {
+        document.getElementById('rescueBanner').style.display = 'block';
+      } else {
+        document.getElementById('rescueBanner').style.display = 'none';
+      }
+
+      // Check pending rider question
+      if (order.pending_rider_question) {
+        document.getElementById('riderQText').textContent = `"${order.pending_rider_question}"`;
+        document.getElementById('riderAsksCard').style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html>

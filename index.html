@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wayword (सहज डाक) — Voice Delivery Layer</title>
+  <link rel="stylesheet" href="css/wispr.css">
+  <style>
+    .tab-content {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .tab-content.active {
+      display: flex;
+    }
+    .otp-inputs {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin: 14px 0;
+    }
+    .otp-digit {
+      width: 52px;
+      height: 58px;
+      font-size: 26px;
+      font-weight: 800;
+      text-align: center;
+      border: 2px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      color: var(--container-dark-green);
+      font-family: inherit;
+    }
+    .otp-digit:focus {
+      border-color: var(--emerald);
+      outline: none;
+    }
+    .quick-query-chip {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: var(--text-on-green);
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+    }
+    .quick-query-chip:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+    .simulated-call-modal {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(18, 56, 38, 0.95);
+      z-index: 9999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      padding: 24px;
+      text-align: center;
+    }
+    .popout-link {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--emerald-hover);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .popout-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-shell">
+    <!-- Header with Common Language Setup & Active Order Status -->
+    <header class="app-header">
+      <div>
+        <div class="brand-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          Wayword <span style="font-size: 14px; font-weight: 600; color: var(--text-muted);">(सहज डाक)</span>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+          Order: <strong id="activeOrderIdText" style="color: var(--container-dark-green);">Initializing...</strong>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+        <select id="commonAppLang" class="input-field" style="width: auto; padding: 4px 8px; font-size: 12px; font-weight: 700;">
+          <option value="en" selected>English (Common)</option>
+          <option value="hi">Hindi (हिन्दी)</option>
+          <option value="te">Telugu (తెలుగు)</option>
+          <option value="ta">Tamil (தமிழ்)</option>
+          <option value="kn">Kannada (ಕನ್ನಡ)</option>
+        </select>
+        <span class="brand-badge" id="appOrderBadge">Draft</span>
+      </div>
+    </header>
+
+    <!-- Unified Seamless Navigation Tabs Bar -->
+    <nav class="app-nav-tabs" style="margin: 12px 16px 0 16px;">
+      <button class="nav-tab-btn active" data-tab="tab-order">🚀 New Order</button>
+      <button class="nav-tab-btn" data-tab="tab-sender">📦 1. Sender</button>
+      <button class="nav-tab-btn" data-tab="tab-receiver">📍 2. Receiver</button>
+      <button class="nav-tab-btn" data-tab="tab-rider">🛵 3. Rider</button>
+    </nav>
+
+    <main class="app-content">
+
+      <!-- ============================================== -->
+      <!-- TAB 1: ORDER SETUP / DISPATCHER               -->
+      <!-- ============================================== -->
+      <section class="tab-content active" id="tab-order">
+        <div class="light-card">
+          <div class="card-label">1. Order Type</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;">
+            <button type="button" class="btn-outline type-btn active" data-type="Parcel" style="min-height: 48px; border-color: var(--emerald); font-weight: 700; background: var(--emerald-light);">📦 Parcel</button>
+            <button type="button" class="btn-outline type-btn" data-type="Food" style="min-height: 48px;">🍔 Food</button>
+            <button type="button" class="btn-outline type-btn" data-type="Groceries" style="min-height: 48px;">🥦 Groceries</button>
+            <button type="button" class="btn-outline type-btn" data-type="Bike-taxi" style="min-height: 48px;">🛵 Bike-taxi</button>
+          </div>
+
+          <div class="card-label">2. Destination Address</div>
+          <input type="text" id="setupAddressInput" class="input-field" value="Banjara Hills, Road No 12, Hyderabad" style="width: 100%; margin-bottom: 14px;">
+
+          <button id="createLaunchBtn" class="btn-56 btn-green">
+            Create Order & Start Delivery
+          </button>
+        </div>
+
+        <div class="light-card" style="text-align: center; padding: 16px;">
+          <div style="font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;">
+            Want to test on separate browser tabs or mobile devices?
+          </div>
+          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            <a id="popSender" target="_blank" class="popout-link">↗ Open Sender Tab</a>
+            <a id="popReceiver" target="_blank" class="popout-link">↗ Open Receiver Tab</a>
+            <a id="popRider" target="_blank" class="popout-link">↗ Open Rider Tab</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- TAB 2: SENDER EXPERIENCE                       -->
+      <!-- ============================================== -->
+      <section class="tab-content" id="tab-sender">
+        <!-- Voice Question Card -->
+        <div class="wispr-container" id="senderQCard">
+          <div class="wispr-title">
+            <span>Voice Intake</span>
+            <button id="speakSenderQBtn" class="btn-outline" style="border: none; background: rgba(255,255,255,0.15); color: #fff; padding: 4px 10px; border-radius: 9999px; font-size: 13px; cursor: pointer;">
+              🔊 Speak Question
+            </button>
+          </div>
+          <div class="wispr-text" id="senderQText">
+            Describe what you are sending, the pickup spot, and who to give it to.
+          </div>
+        </div>
+
+        <!-- 96px Mic Button with Real-Time Transcription -->
+        <div class="mic-wrapper">
+          <button id="senderMic96" class="btn-mic-96" title="Tap to Speak">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+          <div class="level-meter-bar">
+            <div class="level-meter-fill" id="senderLevelFill"></div>
+          </div>
+          <span id="senderMicStatus" style="font-size: 13px; color: var(--text-muted); font-weight: 600;">
+            Tap mic to speak (or type below)
+          </span>
+        </div>
+
+        <!-- Text Typing Fallback & Instant Send Button -->
+        <div class="light-card" id="senderTypingCard">
+          <div class="card-label">Type or Edit Description</div>
+          <div class="text-input-row">
+            <input type="text" id="senderInputBox" class="input-field" placeholder="e.g. Blue cover near door, contains documents, for Priya 9876543210">
+            <button id="senderSendBtn" class="btn-green" style="border: none; border-radius: var(--radius-sm); padding: 0 18px; cursor: pointer; font-weight: 700; min-height: 46px;">
+              Send
+            </button>
+          </div>
+        </div>
+
+        <!-- 7 Editable Slots in Question Order -->
+        <div class="light-card">
+          <div class="card-label" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>Parcel Details (7 Slots)</span>
+            <span style="font-size: 11px; color: var(--emerald-hover); font-weight: 800;">Instant Auto-Extraction</span>
+          </div>
+          <div class="details-list" id="slotsList">
+            <div class="detail-row">
+              <div class="detail-meta">
+                <span class="detail-num">1. ITEM</span>
+                <span class="detail-val empty" id="slot_item">not given</span>
+              </div>
+              <button class="btn-edit-small" onclick="quickEditSlot('item')">Edit</button>
+            </div>
+            <div class="detail-row">
+              <div class="detail-meta">
+                <span class="detail-num">2. PICKUP SPOT</span>
+                <span class="detail-val empty" id="slot_pickup_spot">not given</span>
+              </div>
+              <button class="btn-edit-small" onclick="quickEditSlot('pickup_spot')">Edit</button>
+            </div>
+            <div class="detail-row">
+              <div class="detail-meta">
+                <span class="detail-num">3. HOW TO RECOGNISE</span>
+                <span class="detail-val empty" id="slot_recognition">not given</span>
+              </div>
+              <button class="btn-edit-small" onclick="quickEditSlot('recognition')">Edit</button>
+            </div>
+            <div class="detail-row">
+              <div class="detail-meta">
+                <span class="detail-num">4. OTHER ITEMS NEARBY</span>
+                <span class="detail-val empty" id="slot_other_items">not given</span>
+              </div>
+              <button class="btn-edit-small" onclick="quickEditSlot('other_items')">Edit</button>
+            </div>
+            <div class="detail-row">
+              <div class="detail-meta">
+                <span class="detail-num">5. RECEIVER NAME</span>
+                <span class="detail-val empty" id="slot_receiver_name">not given</span>
+              </div>
+              <button class="btn-edit-small" onclick="quickEditSlot('receiver_name')">Edit</button>
+            </div>
+            <div class="detail-row">
+              <div class="detail-meta">
+                <span class="detail-num">6. RECEIVER PHONE</span>
+                <span class="detail-val empty" id="slot_receiver_phone">not given</span>
+              </div>
+              <button class="btn-edit-small" onclick="quickEditSlot('receiver_phone')">Edit</button>
+            </div>
+            <div class="detail-row">
+              <div class="detail-meta">
+                <span class="detail-num">7. DESTINATION</span>
+                <span class="detail-val empty" id="slot_destination">not given</span>
+              </div>
+              <button class="btn-edit-small" onclick="quickEditSlot('destination')">Edit</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Photo Upload -->
+        <div class="light-card" style="display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div class="card-label">Parcel Photo</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Clamped to 1280px for fast mobile load</div>
+          </div>
+          <input type="file" id="senderPhotoInput" accept="image/*" style="display: none;">
+          <button id="senderPhotoBtn" class="btn-outline" style="padding: 8px 14px; font-size: 13px; font-weight: 700; border-radius: var(--radius-sm); cursor: pointer;">
+            📷 Add Photo
+          </button>
+        </div>
+        <img id="senderPhotoThumb" style="display: none; width: 100%; max-height: 180px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-light);" alt="Parcel Thumbnail">
+
+        <!-- Summary & Confirm Booking -->
+        <div class="wispr-container" id="senderSummaryCard" style="display: none;">
+          <div class="wispr-title">
+            <span>Summary Confirmation</span>
+          </div>
+          <div class="wispr-text" id="senderSummaryText" style="font-size: 16px; margin-bottom: 12px;">
+            ...
+          </div>
+          <button id="senderConfirmBtn" class="btn-56 btn-confirm">
+            ✓ Confirm Booking
+          </button>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- TAB 3: RECEIVER EXPERIENCE                     -->
+      <!-- ============================================== -->
+      <section class="tab-content" id="tab-receiver">
+        <!-- Red Delivery Rescue Banner (Visible if rider is stuck) -->
+        <div class="rescue-banner" id="receiverRescueBanner" style="display: none;">
+          <div class="rescue-banner-title">
+            <span>🚨 Rider Stuck at Gate Alert!</span>
+          </div>
+          <div style="font-size: 14px; font-weight: 600; color: #7f1d1d;">
+            Rider Ravi is at the gate and cannot reach your door.
+          </div>
+
+          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #991b1b;">
+            Send Voice Rescue Note:
+          </div>
+          <div class="text-input-row">
+            <input type="text" id="receiverRescueText" class="input-field" placeholder="e.g. Main gate band hai, back gate se aao, guard ko Flat 204 bolo">
+            <button id="sendReceiverRescueNoteBtn" class="btn-rescue" style="border: none; border-radius: 8px; padding: 0 14px; cursor: pointer; font-weight: 700;">
+              Send
+            </button>
+          </div>
+
+          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #991b1b; margin-top: 4px;">
+            Or 1-Tap Redirect:
+          </div>
+          <div class="rescue-grid">
+            <button class="btn-rescue-opt" onclick="triggerRescueAction('security')">🛡️ Leave with security</button>
+            <button class="btn-rescue-opt" onclick="triggerRescueAction('neighbour')">👥 Give to neighbour</button>
+            <button class="btn-rescue-opt" onclick="triggerRescueAction('wait')">⏱️ Wait 5 minutes</button>
+            <button class="btn-rescue-opt" onclick="triggerRescueAction('new_location')">📍 New location</button>
+          </div>
+        </div>
+
+        <!-- Receiver Landmark Prompt Card -->
+        <div class="wispr-container">
+          <div class="wispr-title">
+            <span>Landmark Directions Prompt</span>
+            <button id="speakRecPromptBtn" class="btn-outline" style="border: none; background: rgba(255,255,255,0.15); color: #fff; padding: 4px 10px; border-radius: 9999px; font-size: 13px; cursor: pointer;">
+              🔊 Speak
+            </button>
+          </div>
+          <div class="wispr-text" id="recPromptText">
+            How should the rider reach you? Mention landmarks like temple, gate, or floor.
+          </div>
+        </div>
+
+        <!-- Receiver Landmark Input -->
+        <div class="light-card">
+          <div class="card-label">Enter Landmark Directions</div>
+          <div class="text-input-row">
+            <input type="text" id="recLandmarkInput" class="input-field" placeholder="e.g. Behind temple, blue gate, second lane, Flat 204">
+            <button id="recSubmitBtn" class="btn-green" style="border: none; border-radius: var(--radius-sm); padding: 0 16px; cursor: pointer; font-weight: 700; min-height: 46px;">
+              Submit
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 Extracted Landmark Steps -->
+        <div class="light-card" id="recStepsCard" style="display: none;">
+          <div class="card-label">Extracted Landmark Steps (Max 3)</div>
+          <div id="recStepsList" style="display: flex; flex-direction: column; gap: 8px; margin: 10px 0;"></div>
+        </div>
+
+        <!-- Large 4-Digit Delivery OTP -->
+        <div class="light-card" id="recOtpCard" style="text-align: center; border: 2px solid var(--emerald-border); background: #f0fdf4;">
+          <div class="card-label" style="color: var(--emerald-hover);">Delivery Security OTP</div>
+          <div style="font-size: 44px; font-weight: 800; letter-spacing: 10px; color: var(--container-dark-green); margin: 6px 0;" id="recOtpDisplay">
+            ----
+          </div>
+          <div style="font-size: 13px; color: var(--text-muted);">
+            Share this 4-digit OTP with Rider Ravi at your doorstep.
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- TAB 4: RIDER RAVI EXPERIENCE                   -->
+      <!-- ============================================== -->
+      <section class="tab-content" id="tab-rider">
+        <!-- Live Delivery Rescue Alert Card (If Receiver sent rescue note) -->
+        <div class="rescue-banner" id="riderRescueAlertCard" style="display: none;">
+          <div class="rescue-banner-title">
+            <span>🚨 Receiver Rescue Note:</span>
+          </div>
+          <div style="font-size: 16px; font-weight: 700; color: #7f1d1d;" id="riderRescueText">
+            ...
+          </div>
+          <button id="speakRiderRescueBtn" class="btn-56 btn-rescue" style="margin-top: 4px;">
+            🔊 Listen Rescue Note
+          </button>
+        </div>
+
+        <!-- 1. Pickup Card -->
+        <div class="wispr-container">
+          <div class="wispr-title">
+            <span>1. Pickup Details</span>
+            <button id="speakPickupBtn" class="btn-outline" style="border: none; background: rgba(255,255,255,0.15); color: #fff; padding: 4px 10px; border-radius: 9999px; font-size: 13px; cursor: pointer;">
+              🔊 Speak Pickup
+            </button>
+          </div>
+          <div style="font-size: 18px; font-weight: 700; margin-bottom: 6px;" id="riderPickupItem">
+            Item: Parcel
+          </div>
+          <div style="font-size: 15px; color: var(--text-muted-on-green); margin-bottom: 8px;" id="riderPickupSpot">
+            Spot: Doorstep
+          </div>
+        </div>
+
+        <!-- 2. Drop Card -->
+        <div class="wispr-container">
+          <div class="wispr-title">
+            <span>2. Drop & Landmark Directions</span>
+            <button id="speakDropBtn" class="btn-outline" style="border: none; background: rgba(255,255,255,0.15); color: #fff; padding: 4px 10px; border-radius: 9999px; font-size: 13px; cursor: pointer;">
+              🔊 Speak Drop
+            </button>
+          </div>
+          <div style="font-size: 16px; font-weight: 700; color: var(--emerald); margin-bottom: 6px;" id="riderReceiverMeta">
+            Receiver: Priya (Banjara Hills)
+          </div>
+          <div id="riderDropStepsList" style="display: flex; flex-direction: column; gap: 6px; margin: 8px 0;">
+            <div style="font-size: 14px; color: var(--text-muted-on-green);">Waiting for landmark directions...</div>
+          </div>
+        </div>
+
+        <!-- 3. Hands-Free Voice Q&A (<= 15 words constraint) -->
+        <div class="light-card" style="border-left: 4px solid var(--emerald);">
+          <div class="card-label">Hands-Free Ask (Strictly &le; 15 Words)</div>
+          <div style="display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px 0;">
+            <button class="quick-query-chip" style="color: var(--container-dark-green); background: #f0fdf4; border: 1px solid var(--emerald-border);" onclick="askRiderVoice('Neela gate kahan hai?')">
+              ❓ "Neela gate kahan hai?" (Landmark)
+            </button>
+            <button class="quick-query-chip" style="color: #991b1b; background: #fef2f2; border: 1px solid #fca5a5;" onclick="askRiderVoice('Kaunsi manzil?')">
+              ⚠️ "Kaunsi manzil?" (Missing info demo)
+            </button>
+          </div>
+
+          <div class="text-input-row" style="margin-bottom: 10px;">
+            <input type="text" id="riderAskInput" class="input-field" placeholder="Ask question while riding...">
+            <button id="riderAskBtn" class="btn-green" style="border: none; border-radius: var(--radius-sm); padding: 0 16px; cursor: pointer; font-weight: 700; min-height: 46px;">
+              Ask
+            </button>
+          </div>
+
+          <div id="riderAnswerCard" style="display: none; padding: 12px; background: #ecfdf5; border-radius: var(--radius-sm); border: 1px solid var(--emerald-border);">
+            <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--emerald-hover); margin-bottom: 4px;">
+              Audio Answer (&le; 15 Words):
+            </div>
+            <div style="font-size: 16px; font-weight: 700; color: var(--container-dark-green);" id="riderAnswerText">
+              Answer...
+            </div>
+            <div id="riderMissingPrompt" style="display: none; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--emerald-border);">
+              <div style="font-size: 13px; font-weight: 700; color: #991b1b; margin-bottom: 6px;">
+                ⚠️ Floor / flat detail is not in booking.
+              </div>
+              <button id="riderSimCallBtn" class="btn-56 btn-green" style="min-height: 44px; font-size: 14px;">
+                📞 Call Receiver
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Rider Status Progression Buttons -->
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <button id="btnRiderPickedUp" class="btn-56 btn-outline" style="font-weight: 800;">
+            📦 1. Picked Up
+          </button>
+          <button id="btnRiderReachedDrop" class="btn-56 btn-outline" style="font-weight: 800;">
+            📍 2. Reached the Drop
+          </button>
+          <button id="btnRiderStuckGate" class="btn-56 btn-rescue">
+            🚨 3. I'm Stuck at the Gate
+          </button>
+        </div>
+
+        <!-- 5. 4-Box Delivery OTP Completion -->
+        <div class="light-card" style="text-align: center;">
+          <div class="card-label">4-Digit Delivery OTP</div>
+          <div class="otp-inputs">
+            <input type="text" maxlength="1" class="otp-digit" id="rOtp1" inputmode="numeric">
+            <input type="text" maxlength="1" class="otp-digit" id="rOtp2" inputmode="numeric">
+            <input type="text" maxlength="1" class="otp-digit" id="rOtp3" inputmode="numeric">
+            <input type="text" maxlength="1" class="otp-digit" id="rOtp4" inputmode="numeric">
+          </div>
+          <button id="btnRiderVerifyOtp" class="btn-56 btn-confirm">
+            ✓ Verify OTP & Complete Delivery
+          </button>
+          <div id="riderDeliveryDone" style="display: none; margin-top: 12px; font-size: 16px; font-weight: 800; color: #16a34a;">
+            🎉 Delivery Completed Successfully!
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Simulated Call Modal -->
+  <div class="simulated-call-modal" id="callModal">
+    <div style="font-size: 48px; margin-bottom: 12px;">📲</div>
+    <div style="font-size: 22px; font-weight: 800; margin-bottom: 4px;">Calling Receiver Priya...</div>
+    <div style="font-size: 16px; color: var(--text-muted-on-green); margin-bottom: 24px;" id="callPhoneDigits">+91 98765 43210</div>
+    <div style="font-size: 14px; font-style: italic; color: #34d399; margin-bottom: 30px;">
+      "Simulated Phone Call: Live Speech Bridge active."
+    </div>
+    <button id="endCallBtn" class="btn-56 btn-rescue" style="max-width: 200px;">
+      End Call
+    </button>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    // App State
+    let activeOrder = null;
+    let selectedType = 'Parcel';
+    let appLang = 'en'; // English is common default!
+
+    const commonLangSelect = document.getElementById('commonAppLang');
+    commonLangSelect.addEventListener('change', () => {
+      appLang = commonLangSelect.value;
+    });
+
+    // 1. Navigation Tab Switching (Instant & Seamless)
+    const tabBtns = document.querySelectorAll('.nav-tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+
+    function switchTab(tabId) {
+      tabBtns.forEach(b => {
+        if (b.dataset.tab === tabId) b.classList.add('active');
+        else b.classList.remove('active');
+      });
+      tabContents.forEach(c => {
+        if (c.id === tabId) c.classList.add('active');
+        else c.classList.remove('active');
+      });
+    }
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchTab(btn.dataset.tab);
+      });
+    });
+
+    // 2. Auto-Initialize Order on Page Load (Zero "No Order ID" blocking!)
+    async function initOrder() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlOrderId = urlParams.get('orderId');
+
+      if (urlOrderId) {
+        try {
+          const res = await fetch(`/api/orders/${urlOrderId}`);
+          if (res.ok) {
+            activeOrder = await res.json();
+            updateUI(activeOrder);
+            startPolling();
+            return;
+          }
+        } catch (e) {
+          console.warn("Could not fetch order from URL param, creating fresh one.");
+        }
+      }
+
+      // Create initial fresh active order
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            order_type: 'Parcel',
+            address: 'Banjara Hills, Road No 12, Hyderabad',
+            sender_lang: appLang,
+            receiver_lang: 'te',
+            rider_lang: 'hi'
+          })
+        });
+        if (res.ok) {
+          activeOrder = await res.json();
+          updateUI(activeOrder);
+          startPolling();
+        }
+      } catch (err) {
+        console.error("Order init error:", err);
+      }
+    }
+
+    function startPolling() {
+      if (!activeOrder) return;
+      startOrderSync(activeOrder.id, (order) => {
+        activeOrder = order;
+        updateUI(order);
+      });
+    }
+
+    function updateUI(order) {
+      if (!order) return;
+      document.getElementById('activeOrderIdText').textContent = order.id;
+      document.getElementById('appOrderBadge').textContent = order.status;
+
+      // Update Pop-out links
+      document.getElementById('popSender').href = `/sender.html?orderId=${order.id}`;
+      document.getElementById('popReceiver').href = `/receiver.html?orderId=${order.id}`;
+      document.getElementById('popRider').href = `/rider.html?orderId=${order.id}`;
+
+      // Update Sender Slots
+      if (order.sender_details) {
+        for (const [k, v] of Object.entries(order.sender_details)) {
+          const el = document.getElementById(`slot_${k}`);
+          if (el) {
+            el.textContent = v || "not given";
+            if (v && v !== "not given") el.classList.remove('empty');
+            else el.classList.add('empty');
+          }
+        }
+      }
+
+      // Update Receiver
+      if (order.receiver_steps && order.receiver_steps.length > 0) {
+        renderRecSteps(order.receiver_steps);
+      }
+      if (order.otp) {
+        document.getElementById('recOtpDisplay').textContent = order.otp;
+      }
+      if (order.rescue_active) {
+        document.getElementById('receiverRescueBanner').style.display = 'block';
+      } else {
+        document.getElementById('receiverRescueBanner').style.display = 'none';
+      }
+
+      // Update Rider
+      if (order.sender_details) {
+        const item = order.sender_details.item || "Parcel";
+        const spot = order.sender_details.pickup_spot || "Doorstep";
+        const look = order.sender_details.recognition ? ` (${order.sender_details.recognition})` : "";
+        document.getElementById('riderPickupItem').textContent = `Item: ${item}${look}`;
+        document.getElementById('riderPickupSpot').textContent = `Spot: ${spot}`;
+
+        const rName = order.sender_details.receiver_name || "Priya";
+        const dest = order.sender_details.destination || order.address || "Destination";
+        document.getElementById('riderReceiverMeta').textContent = `Receiver: ${rName} (${dest})`;
+      }
+
+      if (order.receiver_steps && order.receiver_steps.length > 0) {
+        const list = document.getElementById('riderDropStepsList');
+        list.innerHTML = '';
+        order.receiver_steps.forEach((s, idx) => {
+          const div = document.createElement('div');
+          div.style.fontSize = '14px';
+          div.style.color = 'var(--text-on-green)';
+          div.innerHTML = `<span style="color: var(--emerald); font-weight: 800;">Step ${idx + 1}:</span> ${s}`;
+          list.appendChild(div);
+        });
+      }
+
+      if (order.rescue_message) {
+        document.getElementById('riderRescueAlertCard').style.display = 'block';
+        document.getElementById('riderRescueText').textContent = order.rescue_message;
+      } else {
+        document.getElementById('riderRescueAlertCard').style.display = 'none';
+      }
+    }
+
+    // 3. Setup Order Type Selection
+    document.querySelectorAll('.type-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.type-btn').forEach(b => {
+          b.style.borderColor = 'var(--border-light)';
+          b.style.background = 'transparent';
+        });
+        btn.style.borderColor = 'var(--emerald)';
+        btn.style.background = 'var(--emerald-light)';
+        selectedType = btn.dataset.type;
+      });
+    });
+
+    document.getElementById('createLaunchBtn').addEventListener('click', async () => {
+      const address = document.getElementById('setupAddressInput').value;
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            order_type: selectedType,
+            address,
+            sender_lang: appLang,
+            receiver_lang: 'te',
+            rider_lang: 'hi'
+          })
+        });
+        if (res.ok) {
+          activeOrder = await res.json();
+          updateUI(activeOrder);
+          if (selectedType === 'Parcel') {
+            switchTab('tab-sender');
+          } else {
+            switchTab('tab-rider');
+          }
+        }
+      } catch (e) {
+        alert("Failed to create order: " + e.message);
+      }
+    });
+
+    // 4. Sender Voice & Instant Send Button
+    const senderAssistant = new VoiceAssistantRecorder({
+      onLevel: (pct) => {
+        document.getElementById('senderLevelFill').style.width = pct + '%';
+      },
+      onTranscript: (txt) => {
+        document.getElementById('senderInputBox').value = txt;
+      },
+      onSilenceTimeout: () => {
+        document.getElementById('senderMicStatus').textContent = "I couldn't hear you, please try again or type";
+        document.getElementById('senderMic96').classList.remove('active');
+      }
+    });
+
+    const senderMicBtn = document.getElementById('senderMic96');
+    senderMicBtn.addEventListener('click', async () => {
+      if (!senderAssistant.isRecording) {
+        senderMicBtn.classList.add('active');
+        document.getElementById('senderMicStatus').textContent = "Listening live... (Speak in your language)";
+        await senderAssistant.start(appLang, 20);
+      } else {
+        senderMicBtn.classList.remove('active');
+        document.getElementById('senderMicStatus').textContent = "Processing speech...";
+        await senderAssistant.stop();
+        const text = document.getElementById('senderInputBox').value;
+        if (text) sendSenderInput(text);
+      }
+    });
+
+    document.getElementById('senderSendBtn').addEventListener('click', () => {
+      const text = document.getElementById('senderInputBox').value.trim();
+      if (text) sendSenderInput(text);
+    });
+
+    document.getElementById('senderInputBox').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const text = document.getElementById('senderInputBox').value.trim();
+        if (text) sendSenderInput(text);
+      }
+    });
+
+    async function sendSenderInput(text) {
+      if (!activeOrder) await initOrder();
+      const currentDetails = activeOrder.sender_details || {};
+      
+      try {
+        document.getElementById('senderSendBtn').textContent = "Saving...";
+        const res = await fetch(`/api/orders/${activeOrder.id}/parse-sender-speech`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text,
+            lang: appLang,
+            current_details: currentDetails
+          })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          activeOrder.sender_details = data.sender_details;
+          updateUI(activeOrder);
+          document.getElementById('senderInputBox').value = '';
+          document.getElementById('senderMicStatus').textContent = "✓ Details updated!";
+
+          if (data.next_question) {
+            document.getElementById('senderQText').textContent = data.next_question;
+            speak(data.next_question, appLang);
+          }
+          if (data.summary) {
+            document.getElementById('senderSummaryText').textContent = data.summary;
+            document.getElementById('senderSummaryCard').style.display = 'block';
+            speak(data.summary, appLang);
+          }
+        }
+      } catch (err) {
+        alert("Error sending input: " + err.message);
+      } finally {
+        document.getElementById('senderSendBtn').textContent = "Send";
+      }
+    }
+
+    window.quickEditSlot = (field) => {
+      if (!activeOrder) return;
+      const cur = (activeOrder.sender_details && activeOrder.sender_details[field]) || '';
+      const newVal = prompt(`Edit ${field.replace('_', ' ')}:`, cur === 'not given' ? '' : cur);
+      if (newVal !== null) {
+        activeOrder.sender_details[field] = newVal.trim() || 'not given';
+        updateUI(activeOrder);
+      }
+    };
+
+    document.getElementById('senderConfirmBtn').addEventListener('click', async () => {
+      if (!activeOrder) return;
+      await fetch(`/api/orders/${activeOrder.id}/confirm-sender`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(activeOrder.sender_details)
+      });
+      alert("✓ Booking confirmed! Proceeding to landmark directions.");
+      switchTab('tab-receiver');
+    });
+
+    // Photo Upload
+    document.getElementById('senderPhotoBtn').addEventListener('click', () => {
+      document.getElementById('senderPhotoInput').click();
+    });
+    document.getElementById('senderPhotoInput').addEventListener('change', async (e) => {
+      if (e.target.files && e.target.files[0] && activeOrder) {
+        const fd = new FormData();
+        fd.append('file', e.target.files[0]);
+        const res = await fetch(`/api/orders/${activeOrder.id}/upload-photo`, { method: 'POST', body: fd });
+        if (res.ok) {
+          const data = await res.json();
+          const thumb = document.getElementById('senderPhotoThumb');
+          thumb.src = data.photo_url;
+          thumb.style.display = 'block';
+        }
+      }
+    });
+
+    // 5. Receiver Landmark Directions
+    document.getElementById('recSubmitBtn').addEventListener('click', async () => {
+      const text = document.getElementById('recLandmarkInput').value.trim();
+      if (!text || !activeOrder) return;
+
+      try {
+        const res = await fetch(`/api/orders/${activeOrder.id}/receiver-directions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, lang: appLang })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          renderRecSteps(data.steps);
+          document.getElementById('recOtpDisplay').textContent = data.otp;
+          document.getElementById('recOtpCard').style.display = 'block';
+          alert("✓ Landmark steps saved! Rider Ravi is now assigned.");
+        }
+      } catch (err) {
+        alert("Error saving landmark steps: " + err.message);
+      }
+    });
+
+    function renderRecSteps(steps) {
+      const list = document.getElementById('recStepsList');
+      list.innerHTML = '';
+      steps.forEach((s, idx) => {
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.gap = '8px';
+        row.style.alignItems = 'center';
+        row.style.padding = '8px 12px';
+        row.style.background = '#f9fafb';
+        row.style.borderRadius = '8px';
+        row.innerHTML = `<span style="font-weight: 800; color: var(--emerald);">${idx + 1}.</span> <span style="font-weight: 600; color: var(--text-main); font-size: 14px;">${s}</span>`;
+        list.appendChild(row);
+      });
+      document.getElementById('recStepsCard').style.display = 'block';
+    }
+
+    window.triggerRescueAction = async (option) => {
+      if (!activeOrder) return;
+      let detail = option;
+      if (option === 'neighbour') detail = prompt("Neighbour flat:", "Flat 301, Sharma ji") || "Flat 301";
+      await fetch(`/api/orders/${activeOrder.id}/rescue-resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action_type: option, message: detail, receiver_lang: appLang })
+      });
+      document.getElementById('receiverRescueBanner').style.display = 'none';
+      alert("✓ Rescue instructions sent to rider!");
+    };
+
+    document.getElementById('sendReceiverRescueNoteBtn').addEventListener('click', async () => {
+      const text = document.getElementById('receiverRescueText').value.trim();
+      if (!text || !activeOrder) return;
+      await fetch(`/api/orders/${activeOrder.id}/rescue-resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action_type: 'voice', message: text, receiver_lang: appLang })
+      });
+      document.getElementById('receiverRescueBanner').style.display = 'none';
+      alert("✓ Rescue note delivered to rider!");
+    });
+
+    // 6. Rider Voice & Actions
+    window.askRiderVoice = async (q) => {
+      if (!activeOrder) return;
+      try {
+        const res = await fetch(`/api/orders/${activeOrder.id}/rider-ask`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q, lang: 'hi' })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById('riderAnswerCard').style.display = 'block';
+          document.getElementById('riderAnswerText').textContent = data.answer;
+          speak(data.answer, 'hi');
+
+          if (data.is_missing) {
+            document.getElementById('riderMissingPrompt').style.display = 'block';
+          } else {
+            document.getElementById('riderMissingPrompt').style.display = 'none';
+          }
+        }
+      } catch (err) {
+        alert("Query error: " + err.message);
+      }
+    };
+
+    document.getElementById('riderAskBtn').addEventListener('click', () => {
+      const q = document.getElementById('riderAskInput').value.trim();
+      if (q) askRiderVoice(q);
+    });
+
+    document.getElementById('riderSimCallBtn').addEventListener('click', () => {
+      document.getElementById('callModal').style.display = 'flex';
+      const phone = (activeOrder && activeOrder.sender_details && activeOrder.sender_details.receiver_phone) || "9876543210";
+      speak(`Calling receiver Priya at ${phone.split('').join(' ')}`, 'hi');
+    });
+    document.getElementById('endCallBtn').addEventListener('click', () => {
+      document.getElementById('callModal').style.display = 'none';
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    });
+
+    document.getElementById('btnRiderPickedUp').addEventListener('click', async () => {
+      if (!activeOrder) return;
+      await fetch(`/api/orders/${activeOrder.id}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Picked up' })
+      });
+      document.getElementById('btnRiderPickedUp').textContent = '✓ Picked Up';
+      document.getElementById('btnRiderPickedUp').style.background = '#d1fae5';
+    });
+
+    document.getElementById('btnRiderReachedDrop').addEventListener('click', async () => {
+      if (!activeOrder) return;
+      await fetch(`/api/orders/${activeOrder.id}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'At drop' })
+      });
+      document.getElementById('btnRiderReachedDrop').textContent = '✓ Reached the Drop';
+      document.getElementById('btnRiderReachedDrop').style.background = '#d1fae5';
+    });
+
+    document.getElementById('btnRiderStuckGate').addEventListener('click', async () => {
+      if (!activeOrder) return;
+      await fetch(`/api/orders/${activeOrder.id}/rescue-trigger`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: "Gate locked or guard asking for Flat number" })
+      });
+      alert("🚨 Stuck alert sent! Switch to Tab 2 (Receiver) to see the Red Rescue Banner in action.");
+    });
+
+    // Rider OTP
+    const rOtpInputs = [
+      document.getElementById('rOtp1'),
+      document.getElementById('rOtp2'),
+      document.getElementById('rOtp3'),
+      document.getElementById('rOtp4')
+    ];
+    rOtpInputs.forEach((inp, idx) => {
+      inp.addEventListener('input', () => {
+        if (inp.value.length === 1 && idx < 3) rOtpInputs[idx + 1].focus();
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !inp.value && idx > 0) rOtpInputs[idx - 1].focus();
+      });
+    });
+
+    document.getElementById('btnRiderVerifyOtp').addEventListener('click', async () => {
+      if (!activeOrder) return;
+      const entered = rOtpInputs.map(i => i.value).join('');
+      const res = await fetch(`/api/orders/${activeOrder.id}/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ otp: entered })
+      });
+      const data = await res.json();
+      if (data.delivered) {
+        document.getElementById('riderDeliveryDone').style.display = 'block';
+        alert("🎉 Delivery Completed Successfully!");
+      } else {
+        alert("Incorrect OTP. Please check the Receiver screen OTP.");
+      }
+    });
+
+    // Start App
+    initOrder();
+  </script>
+</body>
+</html>
